@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Büyük Bayrak Yarışı: 100 Ülke</title>
+    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"></script>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; display: flex; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #canvas-container { flex-grow: 1; display: flex; justify-content: center; align-items: center; }
+        #sidebar { width: 250px; background: #111; border-left: 3px solid #333; height: 100vh; display: flex; flex-direction: column; }
+        #sidebar h3 { text-align: center; padding: 15px; margin: 0; background: #222; color: #00ffcc; border-bottom: 1px solid #444; font-size: 16px; }
+        #ranking { flex-grow: 1; overflow-y: auto; padding: 10px; }
+        .rank-item { 
+            display: flex; align-items: center; gap: 10px; 
+            padding: 8px; border-bottom: 1px solid #222; font-size: 14px;
+            animation: fadeIn 0.5s ease;
+        }
+        .rank-item img { width: 25px; height: 15px; border-radius: 2px; object-fit: cover; }
+        .rank-number { color: #888; font-weight: bold; min-width: 30px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    <div id="sidebar">
+        <h3 id="status">ELENENLER (100 -> 1)</h3>
+        <div id="ranking"></div>
+    </div>
+
+<script>
+const { Engine, Render, Runner, Bodies, Composite, Body, Events, Vector } = Matter;
+
+const engine = Engine.create();
+const world = engine.world;
+engine.gravity.y = 1.2;
+
+const render = Render.create({
+    element: document.getElementById('canvas-container'),
+    engine: engine,
+    options: { width: 700, height: 800, wireframes: false, background: 'transparent' }
+});
+
+Render.run(render);
+Runner.run(Runner.create(), engine);
+
+const centerX = 350;
+const centerY = 400;
+const cageRadius = 280;
+let eliminatedCount = 0;
+const totalCountries = 100;
+
+// --- ÜLKE VERİLERİ (100 ADET) ---
+const countries = [
+    {n:"Türkiye", c:"tr"}, {n:"Almanya", c:"de"}, {n:"Fransa", c:"fr"}, {n:"İngiltere", c:"gb"}, {n:"İtalya", c:"it"},
+    {n:"Brezilya", c:"br"}, {n:"Arjantin", c:"ar"}, {n:"Japonya", c:"jp"}, {n:"Güney Kore", c:"kr"}, {n:"Çin", c:"cn"},
+    {n:"ABD", c:"us"}, {n:"Kanada", c:"ca"}, {n:"Meksika", c:"mx"}, {n:"Rusya", c:"ru"}, {n:"Hindistan", c:"in"},
+    {n:"Avustralya", c:"au"}, {n:"Hollanda", c:"nl"}, {n:"İspanya", c:"es"}, {n:"Portekiz", c:"pt"}, {n:"İsveç", c:"se"},
+    {n:"Norveç", c:"no"}, {n:"Danimarka", c:"dk"}, {n:"Finlandiya", c:"fi"}, {n:"İsviçre", c:"ch"}, {n:"Belçika", c:"be"},
+    {n:"Avusturya", c:"at"}, {n:"Polonya", c:"pl"}, {n:"Ukrayna", c:"ua"}, {n:"Yunanistan", c:"gr"}, {n:"Mısır", c:"eg"},
+    {n:"Güney Afrika", c:"za"}, {n:"Nijerya", c:"ng"}, {n:"Fas", c:"ma"}, {n:"Suudi Arabistan", c:"sa"}, {n:"BAE", c:"ae"},
+    {n:"Katar", c:"qa"}, {n:"İsrail", c:"il"}, {n:"İran", c:"ir"}, {n:"Pakistan", c:"pk"}, {n:"Endonezya", c:"id"},
+    {n:"Tayland", c:"th"}, {n:"Vietnam", c:"vn"}, {n:"Filipinler", c:"ph"}, {n:"Malezya", c:"my"}, {n:"Singapur", c:"sg"},
+    {n:"Kazakistan", c:"kz"}, {n:"Azerbaycan", c:"az"}, {n:"Gürcistan", c:"ge"}, {n:"Kolombiya", c:"co"}, {n:"Şili", c:"cl"},
+    {n:"Peru", c:"pe"}, {n:"Venezuela", c:"ve"}, {n:"Uruguay", c:"uy"}, {n:"Küba", c:"cu"}, {n:"İzlanda", c:"is"},
+    {n:"Hırvatistan", c:"hr"}, {n:"Sırbistan", c:"rs"}, {n:"Bulgaristan", c:"bg"}, {n:"Romanya", c:"ro"}, {n:"Macaristan", c:"hu"},
+    {n:"Çekya", c:"cz"}, {n:"Slovakya", c:"sk"}, {n:"İrlanda", c:"ie"}, {n:"Yeni Zelanda", c:"nz"}, {n:"Cezayir", c:"dz"},
+    {n:"Tunus", c:"tn"}, {n:"Libya", c:"ly"}, {n:"Lübnan", c:"lb"}, {n:"Ürdün", c:"jo"}, {n:"Kuveyt", c:"kw"},
+    {n:"Irak", c:"iq"}, {n:"Umman", c:"om"}, {n:"Özbekistan", c:"uz"}, {n:"Türkmenistan", c:"tm"}, {n:"Kırgızistan", c:"kg"},
+    {n:"Afganistan", c:"af"}, {n:"Etiyopya", c:"et"}, {n:"Kenya", c:"ke"}, {n:"Gana", c:"gh"}, {n:"Senegal", c:"sn"},
+    {n:"Fildişi Sahili", c:"ci"}, {n:"Kamerun", c:"cm"}, {n:"Ekvador", c:"ec"}, {n:"Bolivya", c:"bo"}, {n:"Paraguay", c:"py"},
+    {n:"Kosta Rika", c:"cr"}, {n:"Panama", c:"pa"}, {n:"Jamaika", c:"jm"}, {n:"Lüksemburg", c:"lu"}, {n:"Monako", c:"mc"},
+    {n:"Slovenya", c:"si"}, {n:"Estonya", c:"ee"}, {n:"Letonya", c:"lv"}, {n:"Litvanya", c:"lt"}, {n:"Kıbrıs", c:"cy"},
+    {n:"Malta", c:"mt"}, {n:"Arnavutluk", c:"al"}, {n:"Bosna Hersek", c:"ba"}, {n:"Kuzey Makedonya", c:"mk"}, {n:"Gürcistan", c:"ge"}
+];
+
+// --- HALKA (KALINLAŞTIRILMIŞ DUVARLAR) ---
+const segments = 65;
+const gapIndices = [0, 1, 2]; 
+const cageParts = [];
+for (let i = 0; i < segments; i++) {
+    if (gapIndices.includes(i)) continue;
+    const angle = (i / segments) * Math.PI * 2;
+    const part = Bodies.rectangle(
+        centerX + Math.cos(angle) * cageRadius,
+        centerY + Math.sin(angle) * cageRadius,
+        50, 40, { // Kalınlığı artırdık (40px)
+            isStatic: true,
+            angle: angle + Math.PI / 2,
+            restitution: 1.1, // Makul sekme
+            friction: 0,
+            render: { fillStyle: '#fff' }
+        }
+    );
+    cageParts.push(part);
+}
+Composite.add(world, cageParts);
+
+// --- BAYRAKLARI SIKIŞIK DİZ ---
+countries.forEach((country, i) => {
+    const row = Math.floor(i / 10);
+    const col = i % 10;
+    const flag = Bodies.circle(
+        centerX - 100 + (col * 22), 
+        centerY - 100 + (row * 22), 
+        10, {
+            restitution: 0.8,
+            friction: 0.05,
+            label: country.n,
+            customCode: country.c,
+            render: {
+                sprite: {
+                    texture: `https://flagcdn.com/w80/${country.c}.png`,
+                    xScale: 0.3, yScale: 0.3
+                }
+            }
+        }
+    );
+    Body.setVelocity(flag, { x: (Math.random()-0.5)*10, y: (Math.random()-0.5)*10 });
+    Composite.add(world, flag);
+});
+
+// --- DÖNGÜ VE KONTROLLER ---
+Events.on(engine, 'beforeUpdate', () => {
+    const rotationSpeed = 0.035;
+    cageParts.forEach(part => {
+        const curAngle = Math.atan2(part.position.y - centerY, part.position.x - centerX);
+        const next = curAngle + rotationSpeed;
+        Body.setPosition(part, { 
+            x: centerX + Math.cos(next) * cageRadius, 
+            y: centerY + Math.sin(next) * cageRadius 
+        });
+        Body.setAngle(part, next + Math.PI / 2);
+    });
+
+    Composite.allBodies(world).forEach(body => {
+        if (!body.isStatic) {
+            // Hız Sınırlayıcı (İçinden geçmeyi önler)
+            const maxVelocity = 15;
+            if (body.speed > maxVelocity) {
+                const scaling = maxVelocity / body.speed;
+                Body.setVelocity(body, { x: body.velocity.x * scaling, y: body.velocity.y * scaling });
+            }
+
+            const dist = Vector.magnitude(Vector.sub(body.position, {x: centerX, y: centerY}));
+            if (dist > cageRadius + 60) {
+                const countryName = body.label;
+                const countryCode = body.customCode;
+                eliminate(countryName, countryCode);
+                Composite.remove(world, body);
+            }
+        }
+    });
+});
+
+function eliminate(name, code) {
+    eliminatedCount++;
+    const currentRank = totalCountries - eliminatedCount + 1; // 100'den geriye sayım
+    
+    const rankDiv = document.getElementById('ranking');
+    const item = document.createElement('div');
+    item.className = 'rank-item';
+    item.innerHTML = `
+        <span class="rank-number">#${currentRank}</span>
+        <img src="https://flagcdn.com/w40/${code}.png">
+        <span>${name}</span>
+    `;
+    rankDiv.prepend(item); // En son eleneni en üste ekle (veya append ile alta)
+    
+    if (eliminatedCount === totalCountries - 1) {
+        document.getElementById('status').innerText = "🏆 ŞAMPİYON BELLİ OLUYOR!";
+    }
+}
+</script>
+</body>
+</html>
+
